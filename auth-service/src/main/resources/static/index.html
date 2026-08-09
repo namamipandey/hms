@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>JWT Demo</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        #timerBox {
+            margin-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #d9534f;
+        }
+        #status {
+            margin-top: 10px;
+            font-size: 16px;
+            color: green;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>JWT Login Demo</h2>
+    <input id="username" placeholder="username" /><br>
+    <input id="password" type="password"
+           placeholder="password" /><br>
+    <button onclick="login()">Login</button>
+    <hr>
+    <div id="timerBox">Session: Not logged in</div>
+    <div id="status"></div>
+    <h3>Actions</h3>
+    <button onclick="clickApi()">Click Me</button>
+</div>
+
+<script>
+let token = null;
+let timerInterval = null;
+let expiryTime = null;
+
+function login() {
+    fetch("/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value
+        })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.token) {
+            token = data.token;
+            alert("Login Success");
+            startTimer(token);
+        } else {
+            alert(data.error || "Login Failed");
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert("Server Error");
+    });
+}
+
+function startTimer(jwt) {
+    if (timerInterval) clearInterval(timerInterval);
+    let payload = JSON.parse(atob(jwt.split('.')[1]));
+    expiryTime = payload.exp * 1000;
+    timerInterval = setInterval(() => {
+        let now = new Date().getTime();
+        let remaining = expiryTime - now;
+        if (remaining <= 0) {
+            clearInterval(timerInterval);
+            token = null;
+            document.getElementById("timerBox")
+                .innerText = "Session Expired";
+            document.getElementById("status")
+                .innerText = "Please login again";
+            alert("Session Expired");
+            return;
+        }
+        let seconds = Math.floor(remaining / 1000);
+        document.getElementById("timerBox")
+            .innerText = "Session expires in: "
+                       + seconds + " sec";
+        document.getElementById("status")
+            .innerText = "JWT Active";
+    }, 1000);
+}
+
+function clickApi() {
+    if (!token) {
+        alert("Please login first");
+        return;
+    }
+    fetch("/api/click", {
+        method: "GET",
+        headers: { "Authorization": "Bearer " + token }
+    })
+    .then(res => {
+        if (res.status === 401) {
+            token = null;
+            clearInterval(timerInterval);
+            document.getElementById("timerBox")
+                .innerText = "Session Expired";
+            document.getElementById("status")
+                .innerText = "Login required";
+            alert("Session Expired");
+            return null;
+        }
+        return res.text();
+    })
+    .then(data => {
+        if (data) {
+            alert("JWT token is valid\n\nServer says: " + data);
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        alert("Request Failed");
+    });
+}
+</script>
+</body>
+</html>

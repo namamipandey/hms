@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HMS - JWT Auth Demo</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <h2>HMS JWT Authentication Demo</h2>
+        <p class="subtitle">Healthcare Management System - API Gateway</p>
+
+        <!-- Login Form -->
+        <div id="loginSection">
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" placeholder="Enter username" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" placeholder="Enter password" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Login</button>
+            </form>
+            <p id="loginError" class="error" style="display:none;"></p>
+        </div>
+
+        <!-- Authenticated Section -->
+        <div id="authSection" style="display:none;">
+            <div class="session-info">
+                <p>Token expires in: <span id="timer" class="timer">30</span> seconds</p>
+                <div class="progress-bar">
+                    <div id="progressBar" class="progress-fill"></div>
+                </div>
+            </div>
+            <button id="clickBtn" class="btn btn-success" onclick="callApi()">Click Me</button>
+            <p id="apiResponse" class="response"></p>
+            <button class="btn btn-danger" onclick="logout()">Logout</button>
+        </div>
+
+        <!-- Session Expired -->
+        <div id="expiredSection" style="display:none;">
+            <p class="expired-text">⏰ Session Expired</p>
+            <button class="btn btn-primary" onclick="showLogin()">Login Again</button>
+        </div>
+    </div>
+
+    <script>
+        let token = null;
+        let timerInterval = null;
+        let timeLeft = 30;
+        const TOTAL_TIME = 30;
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const errorEl = document.getElementById('loginError');
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                const data = await res.json();
+
+                if (res.ok && data.token) {
+                    token = data.token;
+                    errorEl.style.display = 'none';
+                    showAuthSection();
+                } else {
+                    errorEl.textContent = data.error || 'Login failed';
+                    errorEl.style.display = 'block';
+                }
+            } catch (err) {
+                errorEl.textContent = 'Connection error';
+                errorEl.style.display = 'block';
+            }
+        });
+
+        function showAuthSection() {
+            document.getElementById('loginSection').style.display = 'none';
+            document.getElementById('authSection').style.display = 'block';
+            document.getElementById('expiredSection').style.display = 'none';
+            document.getElementById('apiResponse').textContent = '';
+            startTimer();
+        }
+
+        function showLogin() {
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('authSection').style.display = 'none';
+            document.getElementById('expiredSection').style.display = 'none';
+            document.getElementById('username').value = '';
+            document.getElementById('password').value = '';
+            token = null;
+        }
+
+        function logout() {
+            clearInterval(timerInterval);
+            showLogin();
+        }
+
+        function startTimer() {
+            timeLeft = TOTAL_TIME;
+            updateTimerDisplay();
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    document.getElementById('authSection').style.display = 'none';
+                    document.getElementById('expiredSection').style.display = 'block';
+                }
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timer').textContent = timeLeft;
+            const pct = (timeLeft / TOTAL_TIME) * 100;
+            document.getElementById('progressBar').style.width = pct + '%';
+            if (timeLeft <= 10) {
+                document.getElementById('progressBar').style.background = '#e74c3c';
+            } else {
+                document.getElementById('progressBar').style.background = '#2ecc71';
+            }
+        }
+
+        async function callApi() {
+            const responseEl = document.getElementById('apiResponse');
+            try {
+                const res = await fetch('/api/health', {
+                    headers: { 'Authorization': 'Bearer ' + token }
+                });
+                if (res.ok) {
+                    const text = await res.text();
+                    responseEl.textContent = '✅ ' + text;
+                    responseEl.className = 'response success';
+                } else {
+                    responseEl.textContent = '❌ Error: ' + res.status;
+                    responseEl.className = 'response error';
+                }
+            } catch (err) {
+                responseEl.textContent = '❌ Connection error';
+                responseEl.className = 'response error';
+            }
+        }
+    </script>
+</body>
+</html>
